@@ -1,12 +1,6 @@
-package com.edu.aismartjournal
+package com.edu.aismartjournal.model
 
 import java.util.UUID
-
-enum class SentimentStatus {
-    POSITIVE,
-    NEUTRAL,
-    NEGATIVE
-}
 
 data class NoteItem(
     val id: String = UUID.randomUUID().toString(),

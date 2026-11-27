@@ -1,4 +1,4 @@
-package com.edu.aismartjournal
+package com.edu.aismartjournal.model
 
 object MockDataProvider {
     val previewNotes: List<NoteItem> = listOf(
