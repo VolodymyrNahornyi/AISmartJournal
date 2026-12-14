@@ -13,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import com.edu.aismartjournal.ui.editor.NoteEditorScreen
+import com.edu.aismartjournal.ui.feed.JournalFeedScreen
 import com.edu.aismartjournal.ui.theme.AISmartJournalTheme
 
 class MainActivity : ComponentActivity() {
@@ -21,7 +22,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             AISmartJournalTheme {
-                NoteEditorScreen()
+                JournalFeedScreen()
             }
         }
     }

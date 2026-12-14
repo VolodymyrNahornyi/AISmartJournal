@@ -3,6 +3,9 @@ package com.edu.aismartjournal.ui.components
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,8 +20,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -32,9 +39,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.edu.aismartjournal.R
 import com.edu.aismartjournal.model.NoteItem
 import com.edu.aismartjournal.model.SentimentStatus
 import com.edu.aismartjournal.ui.theme.AISmartJournalTheme
@@ -79,12 +91,16 @@ fun SentimentSelector(
  *
  * @param note The [NoteItem] domain model to render.
  * @param onRemoveMedia Callback invoked when the user clicks the close icon to detach media.
+ * @param onDeleteNote Optional callback invoked when the user clicks the delete button.
+ * @param onAttachMedia Optional callback invoked when the user clicks the upload placeholder to attach media.
  * @param modifier Optional [Modifier] for configuring layout behavior.
  */
 @Composable
 fun NotePreviewCard(
     note: NoteItem,
     onRemoveMedia: () -> Unit,
+    onDeleteNote: (() -> Unit)? = null,
+    onAttachMedia: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     OutlinedCard(
@@ -133,18 +149,47 @@ fun NotePreviewCard(
                 }
             }
 
-            // Conditional Media Box (140.dp height with surface placeholder & top-end Close IconButton)
-            if (note.mediaUri != null) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(140.dp),
-                ) {
-                    Surface(
-                        modifier = Modifier.fillMaxSize(),
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        shape = MaterialTheme.shapes.medium,
-                    ) {
+            // Media Box (160.dp height with image when mediaUri != null, or upload placeholder when mediaUri == null)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(160.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .then(
+                        if (note.mediaUri == null && onAttachMedia != null) {
+                            Modifier.clickable { onAttachMedia() }
+                        } else {
+                            Modifier
+                        }
+                    ),
+            ) {
+                if (note.mediaUri != null) {
+                    val context = LocalContext.current
+                    val drawableRes = remember(note.mediaUri) {
+                        val uri = note.mediaUri
+                        val pathSegment = uri.substringAfterLast("/")
+                        val resId = pathSegment.toIntOrNull()
+                        if (resId != null && resId != 0) {
+                            resId
+                        } else {
+                            when {
+                                uri.contains("compose_migration") -> R.drawable.compose_migration
+                                uri.contains("team_sync") -> R.drawable.team_sync
+                                uri.contains("sdk_bug") -> R.drawable.sdk_bug
+                                else -> context.resources.getIdentifier(uri.substringAfterLast("/"), "drawable", context.packageName).takeIf { it != 0 }
+                            }
+                        }
+                    }
+
+                    if (drawableRes != null) {
+                        Image(
+                            painter = painterResource(id = drawableRes),
+                            contentDescription = "Attached photo",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    } else {
                         Box(
                             modifier = Modifier.fillMaxSize(),
                             contentAlignment = Alignment.Center,
@@ -162,13 +207,39 @@ fun NotePreviewCard(
                         onClick = onRemoveMedia,
                         modifier = Modifier
                             .align(Alignment.TopEnd)
+                            .padding(8.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.7f))
                             .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
                             contentDescription = "Remove media",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            tint = MaterialTheme.colorScheme.onSurface,
                         )
+                    }
+                } else {
+                    // Upload placeholder when mediaUri == null
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Add,
+                                contentDescription = "Upload photo",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(36.dp),
+                            )
+                            Text(
+                                text = "Завантажити фото",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
                     }
                 }
             }
@@ -187,24 +258,50 @@ fun NotePreviewCard(
                 overflow = TextOverflow.Ellipsis,
             )
 
-            // Tags Row
-            if (note.tags.isNotEmpty()) {
+            // Bottom Row (Tags Row on left, Delete IconButton on right if onDeleteNote != null)
+            if (note.tags.isNotEmpty() || onDeleteNote != null) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    note.tags.forEach { tag ->
-                        SuggestionChip(
-                            onClick = { },
-                            label = {
-                                Text(
-                                    text = "#$tag",
-                                    style = MaterialTheme.typography.labelMedium,
+                    if (note.tags.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            note.tags.forEach { tag ->
+                                SuggestionChip(
+                                    onClick = { },
+                                    label = {
+                                        Text(
+                                            text = "#$tag",
+                                            style = MaterialTheme.typography.labelMedium,
+                                        )
+                                    },
                                 )
-                            },
-                        )
+                            }
+                        }
+                    } else {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+
+                    if (onDeleteNote != null) {
+                        if (note.tags.isNotEmpty()) {
+                            Spacer(modifier = Modifier.width(8.dp))
+                        }
+                        IconButton(
+                            onClick = onDeleteNote,
+                            modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Delete,
+                                contentDescription = "Delete note",
+                                tint = MaterialTheme.colorScheme.error,
+                            )
+                        }
                     }
                 }
             }
@@ -261,11 +358,12 @@ private fun NotePreviewCardPreview() {
                 content = "Built a clean stateless Compose layout using Material 3 color and typography design tokens.",
                 sentiment = SentimentStatus.POSITIVE,
                 tags = listOf("Android", "Compose", "Kotlin"),
-                mediaUri = "content://media/external/images/media/1",
+                mediaUri = "android.resource://com.edu.aismartjournal/${R.drawable.compose_migration}",
             ),
             onRemoveMedia = {},
+            onDeleteNote = {},
+            onAttachMedia = {},
             modifier = Modifier.padding(16.dp),
         )
     }
 }
-
