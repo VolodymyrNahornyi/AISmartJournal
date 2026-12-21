@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -14,15 +15,18 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -33,43 +37,82 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.edu.aismartjournal.R
+import com.edu.aismartjournal.model.MockDataProvider
 import com.edu.aismartjournal.model.NoteItem
 import com.edu.aismartjournal.model.SentimentStatus
 import com.edu.aismartjournal.ui.components.NotePreviewCard
 import com.edu.aismartjournal.ui.components.SentimentSelector
 import com.edu.aismartjournal.ui.theme.AISmartJournalTheme
+import java.util.UUID
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NoteEditorScreen(
+    initialNote: NoteItem? = null,
+    onSaveNote: (NoteItem) -> Unit,
+    onNavigateBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var title by rememberSaveable { mutableStateOf("") }
-    var content by rememberSaveable { mutableStateOf("") }
-    var selectedSentiment by rememberSaveable { mutableStateOf(SentimentStatus.NEUTRAL) }
-    var attachedMediaUri by rememberSaveable { mutableStateOf<String?>("content://sample_photo.jpg") }
+    var title by rememberSaveable(initialNote) { mutableStateOf(initialNote?.title ?: "") }
+    var content by rememberSaveable(initialNote) { mutableStateOf(initialNote?.content ?: "") }
+    var selectedSentiment by rememberSaveable(initialNote) { mutableStateOf(initialNote?.sentiment ?: SentimentStatus.NEUTRAL) }
+    var attachedMediaUri by rememberSaveable(initialNote) { mutableStateOf(initialNote?.mediaUri) }
+    val noteId = rememberSaveable(initialNote) { initialNote?.id ?: UUID.randomUUID().toString() }
+    val timestamp = rememberSaveable(initialNote) { initialNote?.timestamp ?: System.currentTimeMillis() }
+    val tags = rememberSaveable(initialNote) { initialNote?.tags ?: listOf("Android", "Compose") }
 
     val previewNote = NoteItem(
-        title = title.ifBlank { "Заголовок нової нотатки..." },
-        content = content.ifBlank { "Почніть вводити текст запису нижче, щоб побачити миттєве оновлення картки." },
+        id = noteId,
+        title = title.ifBlank { "Заголовок нотатки..." },
+        content = content.ifBlank { "Текст запису тут..." },
+        timestamp = timestamp,
         sentiment = selectedSentiment,
-        tags = listOf("Android", "Compose"),
+        tags = tags,
         mediaUri = attachedMediaUri
     )
 
-    // Визначаємо поточну орієнтацію екрана
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(text = "Новий запис у щоденнику") }
+                title = { Text(text = if (initialNote != null) "Редагувати нотатку" else "Новий запис у щоденнику") },
+                navigationIcon = {
+                    IconButton(
+                        onClick = onNavigateBack,
+                        modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Navigate back"
+                        )
+                    }
+                },
+                actions = {
+                    TextButton(
+                        onClick = {
+                            val finalNote = NoteItem(
+                                id = noteId,
+                                title = title,
+                                content = content,
+                                timestamp = timestamp,
+                                sentiment = selectedSentiment,
+                                tags = tags,
+                                mediaUri = attachedMediaUri
+                            )
+                            onSaveNote(finalNote)
+                        },
+                        modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                    ) {
+                        Text(text = "Зберегти")
+                    }
+                }
             )
         },
         modifier = modifier
     ) { innerPadding ->
         if (isLandscape) {
-            // Адаптивний двоколоночний макет для горизонтального екрана
             Row(
                 modifier = Modifier
                     .fillMaxSize()
@@ -108,12 +151,13 @@ fun NoteEditorScreen(
                         selectedSentiment = selectedSentiment,
                         onSentimentSelected = { selectedSentiment = it },
                         hasMedia = attachedMediaUri != null,
-                        onAttachMedia = { attachedMediaUri = "content://restored_photo.jpg" }
+                        onAttachMedia = {
+                            attachedMediaUri = "android.resource://com.edu.aismartjournal/${R.drawable.compose_migration}"
+                        }
                     )
                 }
             }
         } else {
-            // Класичний одноколоночний макет для портретного екрана
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -140,7 +184,9 @@ fun NoteEditorScreen(
                     selectedSentiment = selectedSentiment,
                     onSentimentSelected = { selectedSentiment = it },
                     hasMedia = attachedMediaUri != null,
-                    onAttachMedia = { attachedMediaUri = "content://restored_photo.jpg" }
+                    onAttachMedia = {
+                        attachedMediaUri = "android.resource://com.edu.aismartjournal/${R.drawable.compose_migration}"
+                    }
                 )
             }
         }
@@ -204,6 +250,12 @@ private fun EditorFormSection(
 @Composable
 private fun NoteEditorScreenPreview() {
     AISmartJournalTheme {
-        NoteEditorScreen()
+        NoteEditorScreen(
+            initialNote = MockDataProvider.sampleNotes.first(),
+            onSaveNote = {},
+            onNavigateBack = {}
+        )
     }
 }
+
+

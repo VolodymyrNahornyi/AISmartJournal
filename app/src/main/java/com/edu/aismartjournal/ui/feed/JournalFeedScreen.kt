@@ -25,11 +25,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -37,72 +35,34 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.edu.aismartjournal.R
 import com.edu.aismartjournal.model.MockDataProvider
 import com.edu.aismartjournal.model.NoteItem
 import com.edu.aismartjournal.model.SentimentStatus
 import com.edu.aismartjournal.ui.components.NotePreviewCard
 import com.edu.aismartjournal.ui.theme.AISmartJournalTheme
-import java.util.UUID
 
 /**
- * Custom Saver for persisting MutableState<List<NoteItem>> across configuration changes.
- */
-private val NoteStateSaver: Saver<MutableState<List<NoteItem>>, Any> = Saver(
-    save = { state ->
-        state.value.map { note ->
-            listOf(
-                note.id,
-                note.title,
-                note.content,
-                note.timestamp,
-                note.sentiment.name,
-                note.tags,
-                note.mediaUri ?: ""
-            )
-        }
-    },
-    restore = { restored ->
-        @Suppress("UNCHECKED_CAST")
-        val restoredList = restored as? List<List<Any>> ?: return@Saver null
-        val list = restoredList.mapNotNull { fields ->
-            val id = fields.getOrNull(0) as? String ?: return@mapNotNull null
-            val title = fields.getOrNull(1) as? String ?: ""
-            val content = fields.getOrNull(2) as? String ?: ""
-            val timestamp = fields.getOrNull(3) as? Long ?: System.currentTimeMillis()
-            val sentimentName = fields.getOrNull(4) as? String ?: SentimentStatus.NEUTRAL.name
-            val sentiment = runCatching { SentimentStatus.valueOf(sentimentName) }.getOrDefault(SentimentStatus.NEUTRAL)
-            @Suppress("UNCHECKED_CAST")
-            val tags = fields.getOrNull(5) as? List<String> ?: emptyList()
-            val mediaUriStr = fields.getOrNull(6) as? String ?: ""
-            val mediaUri = if (mediaUriStr.isEmpty()) null else mediaUriStr
-            NoteItem(
-                id = id,
-                title = title,
-                content = content,
-                timestamp = timestamp,
-                sentiment = sentiment,
-                tags = tags,
-                mediaUri = mediaUri
-            )
-        }
-        mutableStateOf(list)
-    }
-)
-
-/**
- * Stateful screen implementing the Journal Feed with filtering, note preview cards, and state management.
+ * Stateless screen implementing the Journal Feed with filtering, note preview cards, and event callbacks.
  *
+ * @param notes The list of [NoteItem] to display.
+ * @param onAddNoteClick Callback invoked when the add note FAB is clicked.
+ * @param onNoteClick Callback invoked when a note card is clicked with its note ID.
+ * @param onDeleteNote Callback invoked when a note is deleted with its note ID.
+ * @param onRemoveMedia Callback invoked when media is removed with its note ID.
+ * @param onAttachMedia Callback invoked when media is attached with its note ID.
  * @param modifier Optional [Modifier] for configuring layout behavior.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun JournalFeedScreen(
+    notes: List<NoteItem>,
+    onAddNoteClick: () -> Unit,
+    onNoteClick: (String) -> Unit,
+    onDeleteNote: (String) -> Unit,
+    onRemoveMedia: (String) -> Unit,
+    onAttachMedia: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var notes by rememberSaveable(saver = NoteStateSaver) {
-        mutableStateOf(MockDataProvider.sampleNotes)
-    }
     var selectedFilter by rememberSaveable { mutableStateOf<SentimentStatus?>(null) }
 
     val visibleNotes = remember(notes, selectedFilter) {
@@ -123,26 +83,18 @@ fun JournalFeedScreen(
         },
         floatingActionButton = {
             FloatingActionButton(
-                onClick = {
-                    val randomSource = MockDataProvider.sampleNotes.random()
-                    val newNode = randomSource.copy(
-                        id = UUID.randomUUID().toString(),
-                        timestamp = System.currentTimeMillis()
-                    )
-                    notes = listOf(newNode) + notes
-                },
+                onClick = onAddNoteClick,
                 containerColor = MaterialTheme.colorScheme.primaryContainer,
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer
             ) {
                 Icon(
                     imageVector = Icons.Default.Add,
-                    contentDescription = "Add random note"
+                    contentDescription = "Add new note"
                 )
             }
         },
         modifier = modifier
     ) { innerPadding ->
-        // LazyColumn as the root scrollable container inside Scaffold in both portrait and landscape
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
@@ -150,7 +102,6 @@ fun JournalFeedScreen(
             contentPadding = PaddingValues(top = 8.dp, bottom = 88.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Horizontal filter bar as the first item in LazyColumn
             item(key = "filter_bar") {
                 LazyRow(
                     modifier = Modifier
@@ -213,19 +164,10 @@ fun JournalFeedScreen(
                     ) {
                         NotePreviewCard(
                             note = note,
-                            onRemoveMedia = {
-                                notes = notes.map { item ->
-                                    if (item.id == note.id) item.copy(mediaUri = null) else item
-                                }
-                            },
-                            onDeleteNote = {
-                                notes = notes.filterNot { item -> item.id == note.id }
-                            },
-                            onAttachMedia = {
-                                notes = notes.map { item ->
-                                    if (item.id == note.id) item.copy(mediaUri = "android.resource://com.edu.aismartjournal/${R.drawable.compose_migration}") else item
-                                }
-                            },
+                            onRemoveMedia = { onRemoveMedia(note.id) },
+                            onDeleteNote = { onDeleteNote(note.id) },
+                            onAttachMedia = { onAttachMedia(note.id) },
+                            onClick = { onNoteClick(note.id) },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .widthIn(max = 600.dp)
@@ -267,7 +209,7 @@ fun EmptyStateView(
                 color = MaterialTheme.colorScheme.onSurface
             )
             Text(
-                text = "Tap the '+' button to add a new note or select a different sentiment filter.,",
+                text = "Tap the '+' button to add a new note or select a different sentiment filter.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
@@ -280,6 +222,13 @@ fun EmptyStateView(
 @Composable
 private fun JournalFeedScreenPreview() {
     AISmartJournalTheme {
-        JournalFeedScreen()
+        JournalFeedScreen(
+            notes = MockDataProvider.sampleNotes,
+            onAddNoteClick = {},
+            onNoteClick = {},
+            onDeleteNote = {},
+            onRemoveMedia = {},
+            onAttachMedia = {}
+        )
     }
 }

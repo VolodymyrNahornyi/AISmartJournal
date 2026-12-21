@@ -101,10 +101,19 @@ fun NotePreviewCard(
     onRemoveMedia: () -> Unit,
     onDeleteNote: (() -> Unit)? = null,
     onAttachMedia: (() -> Unit)? = null,
+    onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     OutlinedCard(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable { onClick() }
+                } else {
+                    Modifier
+                }
+            ),
     ) {
         Column(
             modifier = Modifier.padding(16.dp),
