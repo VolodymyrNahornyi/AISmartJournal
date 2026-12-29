@@ -22,14 +22,12 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
@@ -45,32 +43,32 @@ import com.edu.aismartjournal.ui.theme.AISmartJournalTheme
  * Stateless screen implementing the Journal Feed with filtering, note preview cards, and event callbacks.
  *
  * @param notes The list of [NoteItem] to display.
+ * @param selectedFilter The currently selected sentiment filter, or null.
+ * @param onFilterSelected Callback invoked when a filter is selected or cleared.
  * @param onAddNoteClick Callback invoked when the add note FAB is clicked.
  * @param onNoteClick Callback invoked when a note card is clicked with its note ID.
  * @param onDeleteNote Callback invoked when a note is deleted with its note ID.
  * @param onRemoveMedia Callback invoked when media is removed with its note ID.
  * @param onAttachMedia Callback invoked when media is attached with its note ID.
+ * @param snackbarHostState SnackbarHostState for displaying one-shot feedback.
  * @param modifier Optional [Modifier] for configuring layout behavior.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun JournalFeedScreen(
     notes: List<NoteItem>,
+    selectedFilter: SentimentStatus?,
+    onFilterSelected: (SentimentStatus?) -> Unit,
     onAddNoteClick: () -> Unit,
     onNoteClick: (String) -> Unit,
     onDeleteNote: (String) -> Unit,
     onRemoveMedia: (String) -> Unit,
     onAttachMedia: (String) -> Unit,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     modifier: Modifier = Modifier
 ) {
-    var selectedFilter by rememberSaveable { mutableStateOf<SentimentStatus?>(null) }
-
-    val visibleNotes = remember(notes, selectedFilter) {
-        if (selectedFilter == null) notes
-        else notes.filter { it.sentiment == selectedFilter }
-    }
-
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = {
@@ -113,7 +111,7 @@ fun JournalFeedScreen(
                     item(key = "all") {
                         FilterChip(
                             selected = selectedFilter == null,
-                            onClick = { selectedFilter = null },
+                            onClick = { onFilterSelected(null) },
                             label = {
                                 Text(
                                     text = "All",
@@ -129,7 +127,7 @@ fun JournalFeedScreen(
                     ) { status ->
                         FilterChip(
                             selected = selectedFilter == status,
-                            onClick = { selectedFilter = status },
+                            onClick = { onFilterSelected(status) },
                             label = {
                                 Text(
                                     text = status.name.lowercase().replaceFirstChar { it.uppercase() },
@@ -142,7 +140,7 @@ fun JournalFeedScreen(
                 }
             }
 
-            if (visibleNotes.isEmpty()) {
+            if (notes.isEmpty()) {
                 item(key = "empty_state") {
                     EmptyStateView(
                         modifier = Modifier
@@ -152,7 +150,7 @@ fun JournalFeedScreen(
                 }
             } else {
                 items(
-                    items = visibleNotes,
+                    items = notes,
                     key = { it.id }
                 ) { note ->
                     Box(
@@ -224,6 +222,8 @@ private fun JournalFeedScreenPreview() {
     AISmartJournalTheme {
         JournalFeedScreen(
             notes = MockDataProvider.sampleNotes,
+            selectedFilter = null,
+            onFilterSelected = {},
             onAddNoteClick = {},
             onNoteClick = {},
             onDeleteNote = {},
