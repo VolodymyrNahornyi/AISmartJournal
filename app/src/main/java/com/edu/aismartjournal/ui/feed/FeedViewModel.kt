@@ -1,5 +1,6 @@
 package com.edu.aismartjournal.ui.feed
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.edu.aismartjournal.R
@@ -20,6 +21,10 @@ class FeedViewModel : ViewModel() {
 
     private val _eventChannel = Channel<FeedUiEvent>(Channel.BUFFERED)
     val eventFlow = _eventChannel.receiveAsFlow()
+
+    init {
+        Log.d("LIFECYCLE_TRACE", "FeedViewModel -> init")
+    }
 
     fun onFilterSelected(filter: SentimentStatus?) {
         _uiState.update { it.copy(selectedFilter = filter) }
@@ -70,5 +75,10 @@ class FeedViewModel : ViewModel() {
         viewModelScope.launch {
             _eventChannel.send(FeedUiEvent.ShowSnackbar("Note saved successfully"))
         }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        Log.d("LIFECYCLE_TRACE", "FeedViewModel -> onCleared")
     }
 }

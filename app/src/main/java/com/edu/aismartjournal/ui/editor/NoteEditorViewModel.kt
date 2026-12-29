@@ -1,5 +1,6 @@
 package com.edu.aismartjournal.ui.editor
 
+import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.navigation.toRoute
@@ -10,4 +11,13 @@ class NoteEditorViewModel(
 ) : ViewModel() {
     val noteId: String? = savedStateHandle.get<String>("noteId")
         ?: runCatching { savedStateHandle.toRoute<NoteEditorRoute>().noteId }.getOrNull()
+
+    init {
+        Log.d("LIFECYCLE_TRACE", "NoteEditorViewModel -> init (noteId = $noteId)")
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        Log.d("LIFECYCLE_TRACE", "NoteEditorViewModel -> onCleared (noteId = $noteId)")
+    }
 }
